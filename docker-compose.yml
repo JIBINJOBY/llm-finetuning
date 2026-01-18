@@ -1,0 +1,49 @@
+version: '3.8'
+
+services:
+  llm-training:
+    build: .
+    image: llm-finetuning:latest
+    container_name: llm-training
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+      - CUDA_VISIBLE_DEVICES=0
+    volumes:
+      - ./outputs:/app/outputs
+      - ./data:/app/data
+    ports:
+      - "8000:8000"
+    shm_size: '16gb'
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: python3 run_complete_pipeline.py
+
+  # API service (run after training)
+  llm-api:
+    build: .
+    image: llm-finetuning:latest
+    container_name: llm-api
+    runtime: nvidia
+    environment:
+      - NVIDIA_VISIBLE_DEVICES=all
+    volumes:
+      - ./outputs:/app/outputs
+    ports:
+      - "8000:8000"
+    shm_size: '8gb'
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    command: python3 src/deployment_api.py
+    profiles:
+      - api
